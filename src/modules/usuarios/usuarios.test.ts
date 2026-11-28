@@ -96,6 +96,7 @@ test('Usuarios: contrato, CRUD, filtros y credenciales', async (t) => {
     assert.equal(all.body.data[0].rol, 'admin');
     assert.ok(all.body.data.slice(1).every((item) => item.rol === 'cliente'));
     assert.ok(all.body.data.every((item) => item.username && item.creadoEn));
+    assert.ok(all.body.data.every((item) => item.monedaReferencia === 'ARS'));
     assert.equal(all.body.data[14].estado, 'inactivo');
     const inactive = await request<UsuarioPublico[]>('?estado=inactivo');
     assert.deepEqual(
@@ -158,6 +159,7 @@ test('Usuarios: contrato, CRUD, filtros y credenciales', async (t) => {
       assert.equal((await request('', 'POST', body)).status, 400);
     }
     const created = await request('', 'POST', payload);
+    assert.equal(created.body.data.monedaReferencia, 'ARS');
     assert.equal(created.status, 201);
     id = created.body.data.id;
     assert.equal(id, 16);
