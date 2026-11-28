@@ -27,6 +27,7 @@ export interface CreateUsuarioDto {
 
 export type ReplaceUsuarioDto = Pick<Usuario, 'nombre' | 'apellido' | 'email' | 'username' | 'rol'>;
 export type UpdateUsuarioDto = Partial<ReplaceUsuarioDto>;
+export type UpdatePerfilPropioDto = Partial<Pick<Usuario, 'nombre' | 'apellido' | 'email'>>;
 export interface UpdateEstadoUsuarioDto {
   estado: Exclude<EstadoUsuario, 'inactivo'>;
 }
