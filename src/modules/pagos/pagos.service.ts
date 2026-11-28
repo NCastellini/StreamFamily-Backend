@@ -22,6 +22,17 @@ const fechaParam = (v: unknown): string | undefined => {
 const CAMPOS: (keyof Pago)[] = [
   'id', 'suscripcionId', 'fecha', 'monto', 'moneda', 'medioPagoId', 'estado',
 ];
+
+const CAMPOS_EDITABLES = [
+  'suscripcionId', 'fecha', 'monto', 'moneda', 'medioPagoId', 'estado',
+] as const;
+
+function soloPermitidos(dto: UpdatePagoDto): UpdatePagoDto {
+  return Object.fromEntries(
+    CAMPOS_EDITABLES.filter((c) => dto[c] !== undefined).map((c) => [c, dto[c]]),
+  ) as UpdatePagoDto;
+}
+
 export function list(rawQuery: Record<string, unknown>) {
   const desde = fechaParam(rawQuery.desde);
   const hasta = fechaParam(rawQuery.hasta);
@@ -47,14 +58,15 @@ export function getById(id: number): Pago {
 
 // Simulado en memoria: cambia mientras corre el server, no toca ninguna DB
 export function create(dto: CreatePagoDto): Pago {
-  const nuevo: Pago = { id: nextId++, ...dto };
+  // El id va al final: aunque llegara en el dto, el generado siempre gana
+  const nuevo: Pago = { ...(soloPermitidos(dto) as CreatePagoDto), id: nextId++ };
   pagos.push(nuevo);
   return nuevo;
 }
 
 export function update(id: number, dto: UpdatePagoDto): Pago {
   const actual = getById(id);
-  const actualizado = { ...actual, ...dto, id };
+  const actualizado: Pago = { ...actual, ...soloPermitidos(dto), id };
   pagos = pagos.map((p) => (p.id === id ? actualizado : p));
   return actualizado;
 }
