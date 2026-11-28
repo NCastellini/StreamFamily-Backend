@@ -9,6 +9,7 @@ import {
   validateCreateUsuario,
   validateEstadoUsuario,
   validateReplaceUsuario,
+  validateUpdatePerfilPropio,
   validateUpdateUsuario,
 } from './usuarios.validation';
 
@@ -90,6 +91,14 @@ export function update(id: unknown, body: unknown, partial = true): UsuarioPubli
   const usuario = find(id);
   const dto = partial ? validateUpdateUsuario(body) : validateReplaceUsuario(body);
   assertUnique(dto.email ?? usuario.email, dto.username ?? usuario.username, usuario.id);
+  Object.assign(usuario, dto);
+  return toPublic(usuario);
+}
+
+export function updatePerfilPropio(id: number, body: unknown): UsuarioPublico {
+  const usuario = find(id);
+  const dto = validateUpdatePerfilPropio(body);
+  assertUnique(dto.email ?? usuario.email, usuario.username, usuario.id);
   Object.assign(usuario, dto);
   return toPublic(usuario);
 }
