@@ -30,6 +30,22 @@ El usuario 4 permite probar el rechazo de cuentas bloqueadas y el usuario 15
 
 ## Endpoints
 
+Perfil propio, disponible para admin y cliente autenticados:
+
+| Método | Ruta relativa | Resultado                               |
+| ------ | ------------- | --------------------------------------- |
+| GET    | `/me`         | Datos públicos del usuario autenticado  |
+| PATCH  | `/me`         | Actualización parcial del perfil propio |
+
+`PATCH /me` acepta exclusivamente `nombre`, `apellido` y `email`, con al menos
+un campo. Usa el ID del token, normaliza y valida los datos igual que la
+administración y devuelve 409 por email duplicado sin cambios parciales.
+No permite modificar username, rol, estado, contraseña ni campos internos.
+Las respuestas no incluyen hashes. La moneda de referencia y el cambio de
+contraseña quedan fuera de este contrato.
+
+Las siguientes rutas son exclusivas de administradores:
+
 | Método | Ruta relativa         | Resultado                         |
 | ------ | --------------------- | --------------------------------- |
 | GET    | `/`                   | Listado con `meta`                |
@@ -88,8 +104,8 @@ bloqueados o inactivos. Auth usa este servicio, sin importar el mock.
 `getById(id)` también acepta IDs numéricos para los consumidores internos.
 
 Auth emite el JWT mediante el trabajo de Nazareno. Todas las rutas de Usuarios
-aplican `verifyToken` y `requireRole('admin')` del middleware compartido.
-Sin JWT válido devuelven 401; con rol cliente devuelven 403.
+aplican `verifyToken`; las administrativas también requieren `requireRole('admin')`.
+Sin JWT válido devuelven 401; las administrativas con rol cliente devuelven 403.
 Las pruebas del módulo obtienen el token mediante el login real.
 
 ## Reset de contraseña: simulación de la etapa actual
@@ -118,6 +134,7 @@ funcional de contraseñas esté terminada.
 
 ```bash
 node --import tsx --test src/modules/usuarios/usuarios.test.ts
+node --import tsx --test src/modules/usuarios/usuarios.perfil.test.ts
 ```
 
 Integrar esta documentación y las credenciales en el README general durante
