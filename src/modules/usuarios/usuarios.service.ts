@@ -26,6 +26,7 @@ function toPublic(usuario: Usuario): UsuarioPublico {
     username: usuario.username,
     rol: usuario.rol,
     estado: usuario.estado,
+    monedaReferencia: usuario.monedaReferencia,
     creadoEn: usuario.creadoEn,
   };
 }
@@ -80,6 +81,7 @@ export async function create(body: unknown): Promise<UsuarioPublico> {
     passwordHash,
     rol: dto.rol ?? 'cliente',
     estado: 'activo',
+    monedaReferencia: 'ARS',
     creadoEn: new Date().toISOString(),
   };
   usuarios.push(usuario);

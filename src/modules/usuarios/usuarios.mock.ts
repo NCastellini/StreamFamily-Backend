@@ -31,5 +31,6 @@ export const usuariosMock: readonly Usuario[] = personas.map(([nombre, apellido,
   passwordHash: i === 0 ? adminHash : clienteHash,
   rol: i === 0 ? 'admin' : 'cliente',
   estado: i === 3 ? 'bloqueado' : i === 14 ? 'inactivo' : 'activo',
+  monedaReferencia: 'ARS',
   creadoEn: '2026-01-05T09:00:00.000Z',
 }));
