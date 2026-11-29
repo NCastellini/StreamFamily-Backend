@@ -11,6 +11,7 @@ import {
   obtenerPerfilPropio,
   reemplazarUsuario,
   resetearPasswordUsuario,
+  simularCambioPasswordPropio,
 } from './usuarios.controller';
 
 /**
@@ -22,6 +23,7 @@ export const usuariosRouter = Router();
 usuariosRouter.use(verifyToken);
 usuariosRouter.get('/me', obtenerPerfilPropio);
 usuariosRouter.patch('/me', actualizarPerfilPropio);
+usuariosRouter.post('/me/cambio-password-simulado', simularCambioPasswordPropio);
 usuariosRouter.use(requireRole('admin'));
 
 usuariosRouter.get('/', listarUsuarios);
