@@ -154,6 +154,10 @@ export function remove(id: number): Grupo {
     throw HttpError.notFound('Grupo no encontrado');
   }
 
+  if (getAllSuscripciones().some((suscripcion) => suscripcion.grupoId === id)) {
+    throw HttpError.conflict('Desvinculá todas las suscripciones antes de eliminar el grupo');
+  }
+
   const [removed] = gruposMock.splice(index, 1);
   return removed;
 }

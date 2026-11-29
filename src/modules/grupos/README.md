@@ -6,6 +6,7 @@ Las rutas de `/api/v1/grupos` requieren un token. Un cliente solo puede listar s
 | --- | --- |
 | Un cliente consulta o intenta modificar un grupo ajeno, incluso para agregarse como miembro | 404, igual que para un grupo inexistente |
 | Un cliente crea un grupo a nombre de otro administrador | 403 |
+| Un administrador intenta eliminar un grupo con suscripciones activas, pausadas o canceladas | 409; primero debe desvincular todas las suscripciones |
 | Un miembro que no administra el grupo intenta editarlo, eliminarlo, agregar miembros o quitar a otro | 403 |
 | Un miembro que no administra el grupo se quita a sí mismo | 200; pierde el acceso al grupo |
 
