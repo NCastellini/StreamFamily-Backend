@@ -1,5 +1,7 @@
+import type { Moneda } from '../suscripciones/suscripciones.types';
+
 export interface ResumenDashboard {
-  monedaReferencia: 'ARS';
+  monedaReferencia: Moneda;
   cotizacionUsdArs: number;
   gastoMensual: number;
   gastoAnual: number;
@@ -9,6 +11,7 @@ export interface ResumenDashboard {
 export interface GastoCategoria {
   categoriaId: number;
   categoria: string;
+  moneda: Moneda;
   gastoMensual: number;
   porcentaje: number;
 }
@@ -19,6 +22,7 @@ export interface Renovacion {
   plan: string;
   fechaProximoCobro: string;
   costo: number;
-  moneda: 'ARS' | 'USD';
+  moneda: Moneda;
+  costoConvertido: number;
   diasRestantes: number;
 }
