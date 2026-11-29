@@ -20,7 +20,7 @@ function monedaDe(actor: Actor): Moneda {
 }
 
 const desdeArs = (montoArs: number, moneda: Moneda): number =>
-  moneda === 'ARS' ? montoArs / COTIZACION_USD_ARS : montoArs;
+  moneda === 'USD' ? montoArs / COTIZACION_USD_ARS : montoArs;
 
 const aArs = (monto: number, moneda: Suscripcion['moneda']) =>
   moneda === 'USD' ? monto * COTIZACION_USD_ARS : monto;
