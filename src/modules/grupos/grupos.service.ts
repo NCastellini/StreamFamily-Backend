@@ -48,7 +48,9 @@ function ensureValidState(grupo: Grupo, anterior?: Grupo): void {
 
   if (grupo.administradorId !== anterior?.administradorId) {
     if (anterior && !anterior.miembros.includes(grupo.administradorId)) {
-      throw HttpError.badRequest('Solo se puede transferir la administración a un miembro del grupo');
+      throw HttpError.badRequest(
+        'Solo se puede transferir la administración a un miembro del grupo',
+      );
     }
     if (cuentaMiembro(grupo.administradorId).estado !== 'activo') {
       throw HttpError.badRequest('El administrador debe tener una cuenta activa');
