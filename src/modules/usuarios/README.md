@@ -6,7 +6,8 @@ Responsable: Román Strizzi. Base: `/api/v1/usuarios`.
 
 - IDs iniciales 1–15; ID 1 administrador, IDs 2–15 clientes.
 - Campos públicos: `id`, `nombre`, `apellido`, `email`, `username`, `rol`,
-  `estado`, `creadoEn`.
+  `estado`, `monedaReferencia`, `creadoEn`.
+- Moneda de referencia: `ARS` por defecto; también se admite `USD`.
 - `passwordHash` existe en el modelo interno y en los mocks, nunca en las
   respuestas. Las contraseñas se procesan con bcrypt (costo 10).
 - `email` y `username` son únicos y se normalizan a minúsculas.
@@ -37,12 +38,12 @@ Perfil propio, disponible para admin y cliente autenticados:
 | GET    | `/me`         | Datos públicos del usuario autenticado  |
 | PATCH  | `/me`         | Actualización parcial del perfil propio |
 
-`PATCH /me` acepta exclusivamente `nombre`, `apellido` y `email`, con al menos
+`PATCH /me` acepta exclusivamente `nombre`, `apellido`, `email` y `monedaReferencia`, con al menos
 un campo. Usa el ID del token, normaliza y valida los datos igual que la
 administración y devuelve 409 por email duplicado sin cambios parciales.
 No permite modificar username, rol, estado, contraseña ni campos internos.
-Las respuestas no incluyen hashes. La moneda de referencia y el cambio de
-contraseña quedan fuera de este contrato.
+Las respuestas no incluyen hashes. El cambio de contraseña queda fuera de este
+contrato. La preferencia se almacena en memoria y se reinicia con el proceso.
 
 Las siguientes rutas son exclusivas de administradores:
 

@@ -53,8 +53,29 @@ test('Perfil propio: autenticación, permisos y actualización', async (t) => {
     }
     assert.equal((await request('/me', 'GET', adminToken)).body.data.id, 1);
     assert.equal((await request('/me', 'GET', clienteToken)).body.data.id, 2);
+    assert.equal((await request('/me', 'GET', adminToken)).body.data.monedaReferencia, 'ARS');
+    assert.equal((await request('/me', 'GET', clienteToken)).body.data.monedaReferencia, 'ARS');
     assert.equal((await request('/1', 'GET', clienteToken)).status, 403);
     assert.equal((await request('/1', 'PATCH', clienteToken, { nombre: 'Otro' })).status, 403);
+  });
+
+  await t.test('Preferencia de moneda propia, validación y aislamiento', async () => {
+    const usd = await request('/me', 'PATCH', clienteToken, { monedaReferencia: 'USD' });
+    assert.equal(usd.status, 200);
+    assert.equal(usd.body.data.monedaReferencia, 'USD');
+    assert.equal((await request('/me', 'GET', clienteToken)).body.data.monedaReferencia, 'USD');
+    assert.equal((await request('/me', 'GET', adminToken)).body.data.monedaReferencia, 'ARS');
+    const antes = (await request('/me', 'GET', clienteToken)).body.data;
+    for (const monedaReferencia of ['EUR', 'ars', '', null, 123]) {
+      const result = await request('/me', 'PATCH', clienteToken, {
+        nombre: 'No guardar',
+        monedaReferencia,
+      });
+      assert.equal(result.status, 400);
+      assert.deepEqual((await request('/me', 'GET', clienteToken)).body.data, antes);
+    }
+    const ars = await request('/me', 'PATCH', clienteToken, { monedaReferencia: 'ARS' });
+    assert.equal(ars.body.data.monedaReferencia, 'ARS');
   });
 
   await t.test('Admin y cliente actualizan solo su propio perfil', async () => {
