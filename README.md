@@ -108,6 +108,11 @@ curl -X POST http://localhost:3000/api/v1/auth/login \
 
 Hay dos roles: `admin` y `cliente`. Las rutas marcadas como **admin** devuelven 403 a un cliente.
 
+Bloquear, dar de baja o cambiar el rol de una cuenta invalida sus JWT desde la siguiente
+petición protegida (401). Reactivar la cuenta o restaurar el rol requiere un nuevo login.
+Las demás cuentas conservan su sesión. En esta etapa las versiones de sesión viven en
+memoria junto con los usuarios: reiniciar el backend requiere volver a iniciar sesión.
+
 ### Usuarios de prueba
 
 | Username          | Password          | Rol     | Para probar                         |

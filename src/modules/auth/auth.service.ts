@@ -1,8 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env';
-import type { AuthUser } from '../../types/api.types';
 import { HttpError } from '../../utils/HttpError';
-import { verifyCredentials } from '../usuarios/usuarios.service';
+import { getActiveSession, verifyCredentials } from '../usuarios/usuarios.service';
 import type { LoginResult, RegisterResult } from './auth.types';
 import { validateLogin, validateRecover, validateRegister } from './auth.validation';
 
@@ -12,16 +11,13 @@ export async function login(body: unknown): Promise<LoginResult> {
   const dto = validateLogin(body);
   const usuario = await verifyCredentials(dto.identifier, dto.password);
 
-  if (!usuario) {
+  const session = usuario && getActiveSession(usuario.id);
+  if (!session) {
     throw HttpError.unauthorized('Credenciales inválidas');
   }
 
-  const user: AuthUser = {
-    id: usuario.id,
-    username: usuario.username,
-    role: usuario.rol,
-  };
-  const token = jwt.sign(user, env.JWT_SECRET, {
+  const { user, version } = session;
+  const token = jwt.sign({ ...user, versionSesion: version }, env.JWT_SECRET, {
     algorithm: 'HS256',
     expiresIn: TOKEN_EXPIRES_IN,
   });

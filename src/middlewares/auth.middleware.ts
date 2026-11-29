@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
+import { getActiveSession } from '../modules/usuarios/usuarios.service';
 import type { AuthUser, UserRole } from '../types/api.types';
 import { HttpError } from '../utils/HttpError';
 
@@ -24,16 +25,17 @@ function toAuthUser(payload: string | jwt.JwtPayload): AuthUser {
     payload.id < 1 ||
     typeof payload.username !== 'string' ||
     payload.username.trim() === '' ||
+    typeof payload.versionSesion !== 'string' ||
     (payload.role !== 'admin' && payload.role !== 'cliente')
   ) {
     throw HttpError.unauthorized('Token inválido o vencido');
   }
 
-  return {
-    id: payload.id,
-    username: payload.username,
-    role: payload.role,
-  };
+  const session = getActiveSession(payload.id);
+  if (!session || session.version !== payload.versionSesion || session.user.role !== payload.role) {
+    throw HttpError.unauthorized('Token inválido o vencido');
+  }
+  return session.user;
 }
 
 export const verifyToken: RequestHandler = (req, _res, next) => {
