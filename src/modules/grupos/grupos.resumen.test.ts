@@ -83,8 +83,8 @@ test('Resumen de Grupos: monedas, frecuencias y errores', async (t) => {
   await t.test('un grupo sin suscripciones devuelve totales en cero', async () => {
     const created = await request<Grupo>('', 'POST', {
       nombre: 'Grupo sin suscripciones',
-      administradorId: 16,
-      miembros: [16],
+      administradorId: 3,
+      miembros: [3],
     });
     assert.equal(created.status, 201);
 
@@ -107,7 +107,10 @@ test('Grupos: acceso por pertenencia y administración', async () => {
   for (const query of ['', '?usuarioId=3']) {
     const result = await cliente<Grupo[]>(query);
     assert.equal(result.status, 200);
-    assert.deepEqual(result.body.data.map((grupo) => grupo.id), [1]);
+    assert.deepEqual(
+      result.body.data.map((grupo) => grupo.id),
+      [1],
+    );
     assert.equal(result.body.meta?.total, 1);
   }
 
@@ -178,4 +181,46 @@ test('la baja requiere desvincular incluso la última suscripción cancelada', a
   assert.equal((await request(path, 'DELETE')).status, 200);
   assert.equal((await request(path)).status, 404);
   assert.equal(suscripciones.getById(suscripcion.id).grupoId, null);
+});
+
+test('Grupos valida las cuentas antes de guardar altas, miembros y transferencias', async () => {
+  const dto = { nombre: 'Prueba de cuentas', administradorId: 2, miembros: [2, 4, 15] };
+  for (const invalido of [
+    { miembros: [2, 999] },
+    { administradorId: 999, miembros: [999] },
+    { administradorId: 4, miembros: [4] },
+  ]) {
+    assert.equal((await request('', 'POST', { ...dto, ...invalido })).status, 400);
+  }
+  const alta = await request<Grupo>('', 'POST', dto, clientToken);
+  assert.equal(alta.status, 201);
+  const path = `/${alta.body.data.id}`;
+  for (const cambio of [
+    { miembros: [2, 3, 999] },
+    { administradorId: 999 },
+    { administradorId: 4 },
+    { administradorId: 15 },
+    { administradorId: 3, miembros: [2, 3] },
+  ]) {
+    assert.equal((await request(path, 'PATCH', cambio, clientToken)).status, 400);
+  }
+  assert.equal((await request(path + '/miembros', 'POST', { usuarioId: 999 })).status, 400);
+  assert.deepEqual((await request<Grupo>(path)).body.data, alta.body.data);
+
+  assert.equal(
+    (await request(path, 'PATCH', { nombre: 'Nombre editado' }, clientToken)).status,
+    200,
+  );
+  assert.equal((await request(path + '/miembros/4', 'DELETE', undefined, clientToken)).status, 200);
+  assert.equal(
+    (await request(path + '/miembros', 'POST', { usuarioId: 3 }, clientToken)).status,
+    201,
+  );
+  const transferencia = await request<Grupo>(path, 'PATCH', { administradorId: 3 }, clientToken);
+  assert.equal(transferencia.status, 200);
+  assert.equal(transferencia.body.data.administradorId, 3);
+  assert.equal(
+    (await request(path + '/miembros', 'POST', { usuarioId: 999 }, clientToken)).status,
+    403,
+  );
 });
