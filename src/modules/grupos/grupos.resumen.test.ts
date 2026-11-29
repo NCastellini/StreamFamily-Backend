@@ -4,6 +4,7 @@ import { after, before, test } from 'node:test';
 import { app } from '../../app';
 import type { ApiResponse } from '../../types/api.types';
 import { login } from '../auth/auth.service';
+import * as suscripciones from '../suscripciones/suscripciones.service';
 import type { Grupo, ResumenGrupo } from './grupos.types';
 
 let server: Server;
@@ -137,4 +138,44 @@ test('Grupos: acceso por pertenencia y administración', async () => {
   assert.equal((await cliente(miGrupo + '/miembros', 'POST', { usuarioId: 5 })).status, 201);
   assert.equal((await cliente(miGrupo + '/miembros/5', 'DELETE')).status, 200);
   assert.equal((await cliente(miGrupo, 'DELETE')).status, 200);
+});
+
+test('la baja requiere desvincular incluso la última suscripción cancelada', async () => {
+  const grupo = await request<Grupo>('', 'POST', {
+    nombre: 'Grupo para probar la baja',
+    administradorId: 3,
+    miembros: [2, 3],
+  });
+  assert.equal(grupo.status, 201);
+  const grupoId = grupo.body.data.id;
+  const path = `/${grupoId}`;
+  const suscripcion = suscripciones.create({
+    plataforma: 'Streaming de prueba',
+    plan: 'Básico',
+    costo: 100,
+    moneda: 'ARS',
+    frecuencia: 'mensual',
+    fechaCobro: '2026-12-01',
+    medioPagoId: 1,
+    categoriaId: 1,
+    usuarioId: 3,
+    grupoId,
+    estado: 'activa',
+  });
+
+  assert.equal((await request('/4', 'DELETE', undefined, clientToken)).status, 404);
+  assert.equal((await request(path, 'DELETE', undefined, clientToken)).status, 403);
+  for (const estado of ['activa', 'pausada', 'cancelada'] as const) {
+    const antes = { ...suscripciones.update(suscripcion.id, { estado }) };
+    const baja = await request(path, 'DELETE');
+    assert.equal(baja.status, 409);
+    assert.match(baja.body.msg, /desvincul/i);
+    assert.deepEqual((await request<Grupo>(path)).body.data, grupo.body.data);
+    assert.deepEqual(suscripciones.getById(suscripcion.id), antes);
+  }
+
+  suscripciones.update(suscripcion.id, { grupoId: null });
+  assert.equal((await request(path, 'DELETE')).status, 200);
+  assert.equal((await request(path)).status, 404);
+  assert.equal(suscripciones.getById(suscripcion.id).grupoId, null);
 });
