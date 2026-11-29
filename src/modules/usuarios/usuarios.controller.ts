@@ -14,6 +14,21 @@ export const actualizarPerfilPropio: RequestHandler = (req, res) => {
   ok(res, service.updatePerfilPropio(req.user.id, req.body), { msg: 'Perfil actualizado' });
 };
 
+export const simularCambioPasswordPropio: RequestHandler = (req, res) => {
+  if (!req.user) throw HttpError.unauthorized();
+  if (
+    req.body !== undefined &&
+    (typeof req.body !== 'object' ||
+      req.body === null ||
+      Array.isArray(req.body) ||
+      Object.keys(req.body).length !== 0)
+  ) {
+    throw HttpError.badRequest('La simulación no acepta datos');
+  }
+  service.resetPassword(req.user.id);
+  ok(res, null, { msg: 'Simulación realizada; la contraseña no fue modificada' });
+};
+
 export const listarUsuarios: RequestHandler = (req, res) => {
   const { data, meta } = service.list(req.query);
   ok(res, data, { meta });
