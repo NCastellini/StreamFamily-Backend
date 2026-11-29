@@ -6,7 +6,8 @@ Responsable: Román Strizzi. Base: `/api/v1/usuarios`.
 
 - IDs iniciales 1–15; ID 1 administrador, IDs 2–15 clientes.
 - Campos públicos: `id`, `nombre`, `apellido`, `email`, `username`, `rol`,
-  `estado`, `creadoEn`.
+  `estado`, `monedaReferencia`, `creadoEn`.
+- Moneda de referencia: `ARS` por defecto; también se admite `USD`.
 - `passwordHash` existe en el modelo interno y en los mocks, nunca en las
   respuestas. Las contraseñas se procesan con bcrypt (costo 10).
 - `email` y `username` son únicos y se normalizan a minúsculas.
@@ -29,6 +30,23 @@ El usuario 4 permite probar el rechazo de cuentas bloqueadas y el usuario 15
 (`victoria.castro`) el de cuentas dadas de baja.
 
 ## Endpoints
+
+Perfil propio, disponible para admin y cliente autenticados:
+
+| Método | Ruta relativa                  | Resultado                               |
+| ------ | ------------------------------ | --------------------------------------- |
+| GET    | `/me`                          | Datos públicos del usuario autenticado  |
+| PATCH  | `/me`                          | Actualización parcial del perfil propio |
+| POST   | `/me/cambio-password-simulado` | Simulación de cambio de contraseña      |
+
+`PATCH /me` acepta exclusivamente `nombre`, `apellido`, `email` y `monedaReferencia`, con al menos
+un campo. Usa el ID del token, normaliza y valida los datos igual que la
+administración y devuelve 409 por email duplicado sin cambios parciales.
+No permite modificar username, rol, estado, contraseña ni campos internos.
+Las respuestas no incluyen hashes. El cambio de contraseña queda fuera de este
+contrato. La preferencia se almacena en memoria y se reinicia con el proceso.
+
+Las siguientes rutas son exclusivas de administradores:
 
 | Método | Ruta relativa         | Resultado                         |
 | ------ | --------------------- | --------------------------------- |
@@ -88,11 +106,17 @@ bloqueados o inactivos. Auth usa este servicio, sin importar el mock.
 `getById(id)` también acepta IDs numéricos para los consumidores internos.
 
 Auth emite el JWT mediante el trabajo de Nazareno. Todas las rutas de Usuarios
-aplican `verifyToken` y `requireRole('admin')` del middleware compartido.
-Sin JWT válido devuelven 401; con rol cliente devuelven 403.
+aplican `verifyToken`; las administrativas también requieren `requireRole('admin')`.
+Sin JWT válido devuelven 401; las administrativas con rol cliente devuelven 403.
 Las pruebas del módulo obtienen el token mediante el login real.
 
 ## Reset de contraseña: simulación de la etapa actual
+
+`POST /me/cambio-password-simulado` está disponible para el usuario autenticado,
+identifica su cuenta por el token y no acepta datos (se puede enviar sin cuerpo
+o con `{}`). Devuelve `data: null` y confirma explícitamente que la contraseña
+no fue modificada. No solicita, procesa ni cambia contraseñas, no envía correos
+y no invalida la sesión. Cualquier campo enviado se rechaza con 400.
 
 `POST /:id/reset-password` es una simulación permitida para esta etapa,
 no un restablecimiento funcional ni un flujo de recuperación completo.
@@ -118,6 +142,7 @@ funcional de contraseñas esté terminada.
 
 ```bash
 node --import tsx --test src/modules/usuarios/usuarios.test.ts
+node --import tsx --test src/modules/usuarios/usuarios.perfil.test.ts
 ```
 
 Integrar esta documentación y las credenciales en el README general durante

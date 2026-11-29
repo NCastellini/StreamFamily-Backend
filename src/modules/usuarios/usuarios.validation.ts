@@ -4,6 +4,7 @@ import type {
   ReplaceUsuarioDto,
   RolUsuario,
   UpdateEstadoUsuarioDto,
+  UpdatePerfilPropioDto,
   UpdateUsuarioDto,
 } from './usuarios.types';
 
@@ -115,6 +116,22 @@ export function validateUpdateUsuario(body: unknown): UpdateUsuarioDto {
   if ('email' in data) dto.email = email(data.email);
   if ('username' in data) dto.username = username(data.username);
   if ('rol' in data) dto.rol = role(data.rol);
+  return dto;
+}
+
+export function validateUpdatePerfilPropio(body: unknown): UpdatePerfilPropioDto {
+  const data = record(body, ['nombre', 'apellido', 'email', 'monedaReferencia']);
+  if (Object.keys(data).length === 0) throw HttpError.badRequest('Debe enviar al menos un campo');
+  const dto: UpdatePerfilPropioDto = {};
+  if ('nombre' in data) dto.nombre = text(data.nombre, 'nombre');
+  if ('apellido' in data) dto.apellido = text(data.apellido, 'apellido');
+  if ('email' in data) dto.email = email(data.email);
+  if ('monedaReferencia' in data) {
+    if (data.monedaReferencia !== 'ARS' && data.monedaReferencia !== 'USD') {
+      throw HttpError.badRequest('monedaReferencia debe ser ARS o USD');
+    }
+    dto.monedaReferencia = data.monedaReferencia;
+  }
   return dto;
 }
 

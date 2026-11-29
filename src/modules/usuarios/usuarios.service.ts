@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
-import type { ListResult } from '../../types/api.types';
+import { randomUUID } from 'node:crypto';
+import type { AuthUser, ListResult } from '../../types/api.types';
 import { HttpError } from '../../utils/HttpError';
 import { listQuery } from '../../utils/listQuery';
 import { usuariosMock } from './usuarios.mock';
@@ -9,10 +10,16 @@ import {
   validateCreateUsuario,
   validateEstadoUsuario,
   validateReplaceUsuario,
+  validateUpdatePerfilPropio,
   validateUpdateUsuario,
 } from './usuarios.validation';
 
-const usuarios: Usuario[] = usuariosMock.map((usuario) => ({ ...usuario }));
+type UsuarioInterno = Usuario & { versionSesion: string };
+
+const usuarios: UsuarioInterno[] = usuariosMock.map((usuario) => ({
+  ...usuario,
+  versionSesion: randomUUID(),
+}));
 let nextId = Math.max(0, ...usuarios.map((usuario) => usuario.id)) + 1;
 
 // Lista explícita: las respuestas nunca incluyen hashes ni credenciales.
@@ -25,11 +32,12 @@ function toPublic(usuario: Usuario): UsuarioPublico {
     username: usuario.username,
     rol: usuario.rol,
     estado: usuario.estado,
+    monedaReferencia: usuario.monedaReferencia,
     creadoEn: usuario.creadoEn,
   };
 }
 
-function find(idParam: unknown): Usuario {
+function find(idParam: unknown): UsuarioInterno {
   const id = parseUsuarioId(idParam);
   const usuario = usuarios.find((item) => item.id === id);
   if (!usuario) throw HttpError.notFound('Usuario no encontrado');
@@ -64,14 +72,24 @@ export function getById(id: unknown): UsuarioPublico {
   return toPublic(find(id));
 }
 
+export function getActiveSession(id: number): { user: AuthUser; version: string } | null {
+  const usuario = usuarios.find((item) => item.id === id);
+  if (!usuario || usuario.estado !== 'activo') return null;
+  return {
+    user: { id: usuario.id, username: usuario.username, role: usuario.rol },
+    version: usuario.versionSesion,
+  };
+}
+
 export async function create(body: unknown): Promise<UsuarioPublico> {
   const dto = validateCreateUsuario(body);
   assertUnique(dto.email, dto.username);
   const passwordHash = await bcrypt.hash(dto.password, 10);
   // Otra petición podría haber creado el mismo usuario mientras se calculaba el hash.
   assertUnique(dto.email, dto.username);
-  const usuario: Usuario = {
+  const usuario: UsuarioInterno = {
     id: nextId++,
+    versionSesion: randomUUID(),
     nombre: dto.nombre,
     apellido: dto.apellido,
     email: dto.email,
@@ -79,6 +97,7 @@ export async function create(body: unknown): Promise<UsuarioPublico> {
     passwordHash,
     rol: dto.rol ?? 'cliente',
     estado: 'activo',
+    monedaReferencia: 'ARS',
     creadoEn: new Date().toISOString(),
   };
   usuarios.push(usuario);
@@ -90,6 +109,15 @@ export function update(id: unknown, body: unknown, partial = true): UsuarioPubli
   const usuario = find(id);
   const dto = partial ? validateUpdateUsuario(body) : validateReplaceUsuario(body);
   assertUnique(dto.email ?? usuario.email, dto.username ?? usuario.username, usuario.id);
+  if (dto.rol !== undefined && dto.rol !== usuario.rol) usuario.versionSesion = randomUUID();
+  Object.assign(usuario, dto);
+  return toPublic(usuario);
+}
+
+export function updatePerfilPropio(id: number, body: unknown): UsuarioPublico {
+  const usuario = find(id);
+  const dto = validateUpdatePerfilPropio(body);
+  assertUnique(dto.email ?? usuario.email, usuario.username, usuario.id);
   Object.assign(usuario, dto);
   return toPublic(usuario);
 }
@@ -100,6 +128,7 @@ export function changeState(id: unknown, body: unknown): UsuarioPublico {
   if (usuario.estado === 'inactivo') {
     throw HttpError.conflict('El usuario está dado de baja');
   }
+  if (dto.estado !== usuario.estado) usuario.versionSesion = randomUUID();
   usuario.estado = dto.estado;
   return toPublic(usuario);
 }
@@ -111,6 +140,7 @@ export function resetPassword(id: unknown): void {
 
 export function remove(id: unknown): UsuarioPublico {
   const usuario = find(id);
+  if (usuario.estado !== 'inactivo') usuario.versionSesion = randomUUID();
   usuario.estado = 'inactivo';
   return toPublic(usuario);
 }

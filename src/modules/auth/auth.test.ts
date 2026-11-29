@@ -23,7 +23,7 @@ before(async () => {
 
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
-  baseUrl = `http://127.0.0.1:${address.port}/api/v1/auth`;
+  baseUrl = `http://127.0.0.1:${address.port}/api/v1`;
 });
 
 after(async () => {
@@ -33,7 +33,11 @@ after(async () => {
   });
 });
 
-async function request<T>(
+function request<T>(path: string, method = 'GET', body?: unknown, token?: string) {
+  return apiRequest<T>('/auth' + path, method, body, token);
+}
+
+async function apiRequest<T>(
   path: string,
   method = 'GET',
   body?: unknown,
@@ -190,4 +194,83 @@ test('Auth: login, sesión, registro, recuperación y roles', async (t) => {
 
     assert.ok(clientToken);
   });
+});
+
+test('Auth: revocación de sesiones al cambiar rol o estado', async (t) => {
+  const admin = await request<LoginResult>('/login', 'POST', {
+    username: 'lucia.fernandez',
+    password: 'AdminDemo123!',
+  });
+  assert.equal(admin.status, 200);
+  const adminToken = admin.body.data.token;
+  const loginCliente = () =>
+    request<LoginResult>('/login', 'POST', {
+      username: 'martin.gomez',
+      password: 'ClienteDemo123!',
+    });
+  const perfil = (token: string) => apiRequest('/usuarios/me', 'GET', undefined, token);
+  const usuarios = (token: string) => apiRequest('/usuarios', 'GET', undefined, token);
+  const cambiar = (ruta: string, body: unknown, metodo = 'PATCH') =>
+    apiRequest('/usuarios/2' + ruta, metodo, body, adminToken);
+
+  await t.test('el nuevo login usa el nuevo rol y restaurarlo no revive tokens', async () => {
+    const original = await loginCliente();
+    assert.equal(original.status, 200);
+    const anterior = original.body.data.token;
+    assert.equal((await usuarios(anterior)).status, 403);
+    assert.equal((await cambiar('', { nombre: 'Martín', rol: 'cliente' })).status, 200);
+    assert.equal((await perfil(anterior)).status, 200);
+    assert.equal((await cambiar('', { rol: 'admin' })).status, 200);
+    assert.equal((await perfil(anterior)).status, 401);
+    const nuevo = await loginCliente();
+    assert.equal(nuevo.status, 200);
+    assert.equal(nuevo.body.data.user.role, 'admin');
+    assert.equal((await usuarios(nuevo.body.data.token)).status, 200);
+
+    assert.equal(
+      (
+        await cambiar(
+          '',
+          {
+            nombre: 'Martín',
+            apellido: 'Gómez',
+            email: 'martin.gomez@streamfamily.example',
+            username: 'martin.gomez',
+            rol: 'cliente',
+          },
+          'PUT',
+        )
+      ).status,
+      200,
+    );
+    assert.equal((await usuarios(nuevo.body.data.token)).status, 401);
+    assert.equal((await perfil(anterior)).status, 401);
+    const cliente = await loginCliente();
+    assert.equal(cliente.status, 200);
+    assert.equal((await usuarios(cliente.body.data.token)).status, 403);
+    assert.equal((await usuarios(adminToken)).status, 200);
+  });
+
+  await t.test(
+    'bloqueo, reactivación y baja lógica invalidan solo las sesiones afectadas',
+    async () => {
+      const original = await loginCliente();
+      assert.equal(original.status, 200);
+      const anterior = original.body.data.token;
+      assert.equal((await cambiar('/estado', { estado: 'activo' })).status, 200);
+      assert.equal((await perfil(anterior)).status, 200);
+      assert.equal((await cambiar('/estado', { estado: 'bloqueado' })).status, 200);
+      assert.equal((await perfil(anterior)).status, 401);
+      assert.equal((await loginCliente()).status, 401);
+      assert.equal((await cambiar('/estado', { estado: 'activo' })).status, 200);
+      assert.equal((await perfil(anterior)).status, 401);
+      const nueva = await loginCliente();
+      assert.equal(nueva.status, 200);
+      assert.equal((await perfil(nueva.body.data.token)).status, 200);
+      assert.equal((await cambiar('', undefined, 'DELETE')).status, 200);
+      assert.equal((await perfil(nueva.body.data.token)).status, 401);
+      assert.equal((await loginCliente()).status, 401);
+      assert.equal((await usuarios(adminToken)).status, 200);
+    },
+  );
 });

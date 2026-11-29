@@ -4,6 +4,8 @@ API REST de **StreamFamily**, gestor de suscripciones de plataformas de streamin
 
 Node.js + Express + TypeScript. En esta etapa los datos están mockeados: viven en memoria y se reinician cada vez que se reinicia el servidor.
 
+El [diagrama entidad-relación](docs/der.pdf) documenta el modelo de datos del proyecto. Este prototipo todavía no se conecta a una base de datos persistente.
+
 ## URLs
 
 | Entorno    | URL                                                     |
@@ -31,6 +33,10 @@ La API queda en `http://localhost:3000/api/v1`. Para comprobar que está viva:
 ```bash
 curl http://localhost:3000/api/v1/health
 ```
+
+## Colección Postman
+
+Importá [StreamFamily API](docs/streamfamily.postman_collection.json) en Postman. Con `baseUrl` apuntando a `http://localhost:3000/api/v1`, ejecutá **Auth (Negrete)** antes de **Grupos (Negrete)** y **Control de acceso (Negrete)** para cargar el token de cada rol. Corré la colección completa contra una instancia local, ya que contiene solicitudes de alta, edición y baja. Para comprobar la instancia publicada, cambiá `baseUrl` y ejecutá únicamente las consultas y los inicios de sesión que necesites.
 
 ## Variables de entorno
 
@@ -107,6 +113,11 @@ curl -X POST http://localhost:3000/api/v1/auth/login \
 ```
 
 Hay dos roles: `admin` y `cliente`. Las rutas marcadas como **admin** devuelven 403 a un cliente.
+
+Bloquear, dar de baja o cambiar el rol de una cuenta invalida sus JWT desde la siguiente
+petición protegida (401). Reactivar la cuenta o restaurar el rol requiere un nuevo login.
+Las demás cuentas conservan su sesión. En esta etapa las versiones de sesión viven en
+memoria junto con los usuarios: reiniciar el backend requiere volver a iniciar sesión.
 
 ### Usuarios de prueba
 
@@ -186,7 +197,23 @@ Base: `/api/v1`. **Acceso:** 🔓 público · 🔑 con token · 👑 solo admin.
 }
 ```
 
-Devuelve 400 si `medioPagoId`, `categoriaId`, `usuarioId` o `grupoId` no existen, y 409 si se cambia al estado que ya tiene.
+| Código | Cuándo                                                                                     |
+| ------ | ------------------------------------------------------------------------------------------ |
+| 400    | `medioPagoId`, `categoriaId`, `usuarioId` o `grupoId` no existen                           |
+| 400    | El usuario está bloqueado o dado de baja                                                   |
+| 400    | `plataforma` o `plan` superan los 100 caracteres                                           |
+| 409    | Se cambia al estado que ya tiene                                                           |
+| 409    | Se intenta borrar una suscripción con pagos o alertas (se cancela con `PATCH /:id/estado`) |
+
+**Acceso por usuario:** el admin ve y modifica todas. Un cliente ve las suyas y las de los grupos familiares de los que es miembro, pero solo modifica las suyas.
+
+| Código | Cuándo (cliente)                                                                         |
+| ------ | ---------------------------------------------------------------------------------------- |
+| 404    | La suscripción no existe o no la puede ver (mismo mensaje en los dos casos)              |
+| 403    | Modifica una suscripción de su grupo que no es suya                                      |
+| 403    | Crea o mueve una suscripción a nombre de otro usuario o a un grupo del que no es miembro |
+
+En los listados se ignora `?usuarioId=` para los clientes. `GET /medios-pago/:id/suscripciones` aplica la misma regla.
 
 ### Medios de pago · `/medios-pago`
 
@@ -293,11 +320,14 @@ Avisos de vencimiento de suscripciones. Base: `/api/v1/alertas` · Datos en memo
 }
 ```
 
+**Acceso por usuario:** el admin ve y modifica todas las alertas. Un cliente solo ve y modifica sus propias alertas; en el listado se ignora `?usuarioId=`. `GET /proximas` muestra solo los vencimientos de las suscripciones que el usuario puede ver (las suyas y las de sus grupos familiares), y `tieneAlertaActiva` considera solo sus propias alertas.
+
 **Errores:**
 
-| Código | Cuándo                                                |
-| ------ | ----------------------------------------------------- |
-| 400    | Body o id inválido, campo no permitido, o PATCH vacío |
-| 404    | La alerta no existe                                   |
-| 409    | Se intenta enviar una alerta `descartada`             |
-| 422    | La suscripción no existe o el usuario no es su dueño  |
+| Código | Cuándo                                                                          |
+| ------ | ------------------------------------------------------------------------------- |
+| 400    | Body o id inválido, campo no permitido, o PATCH vacío                           |
+| 403    | Se intenta crear o mover una alerta a nombre de otro usuario                    |
+| 404    | La alerta no existe o pertenece a otro usuario (mismo mensaje en los dos casos) |
+| 409    | Se intenta enviar una alerta `descartada`                                       |
+| 422    | La suscripción no existe o el usuario no es su dueño                            |
