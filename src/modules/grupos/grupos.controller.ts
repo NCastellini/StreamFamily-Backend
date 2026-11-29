@@ -74,6 +74,17 @@ export function deleteGrupo(req: Request, res: Response, next: NextFunction): vo
   }
 }
 
+export function getCandidatoMiembro(req: Request, res: Response, next: NextFunction): void {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const id = parsePositiveId(req.params.id, 'id');
+    const usuarioId = parsePositiveId(req.params.userId, 'userId');
+    ok(res, gruposService.getCandidatoMiembroFor(req.user!, id, usuarioId));
+  } catch (error) {
+    next(error);
+  }
+}
+
 export function addMiembro(req: Request, res: Response, next: NextFunction): void {
   try {
     const id = parsePositiveId(req.params.id, 'id');
