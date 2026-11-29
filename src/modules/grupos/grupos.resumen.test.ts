@@ -5,7 +5,8 @@ import { app } from '../../app';
 import type { ApiResponse } from '../../types/api.types';
 import { login } from '../auth/auth.service';
 import * as suscripciones from '../suscripciones/suscripciones.service';
-import type { Grupo, ResumenGrupo } from './grupos.types';
+import { changeState } from '../usuarios/usuarios.service';
+import type { CandidatoMiembro, Grupo, ResumenGrupo } from './grupos.types';
 
 let server: Server;
 let baseUrl: string;
@@ -38,19 +39,19 @@ async function request<T>(
   path: string,
   method = 'GET',
   body?: unknown,
-  token = adminToken,
-): Promise<{ status: number; body: ApiResponse<T> }> {
+  token: string | null = adminToken,
+): Promise<{ status: number; body: ApiResponse<T>; headers: Headers }> {
   const response = await fetch(baseUrl + path, {
     method,
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await response.json()) as ApiResponse<T>;
   assert.equal(data.code, response.status);
-  return { status: response.status, body: data };
+  return { status: response.status, body: data, headers: response.headers };
 }
 
 test('Resumen de Grupos: monedas, frecuencias y errores', async (t) => {
@@ -223,4 +224,77 @@ test('Grupos valida las cuentas antes de guardar altas, miembros y transferencia
     (await request(path + '/miembros', 'POST', { usuarioId: 999 }, clientToken)).status,
     403,
   );
+});
+
+test('la consulta previa devuelve solo la identidad y aplica los permisos del grupo', async () => {
+  const antes = (await request<Grupo>('/1')).body.data;
+  const path = '/1/miembros/candidatos/6';
+  const miembroToken = (
+    await login({ identifier: 'valentina.martinez', password: 'ClienteDemo123!' })
+  ).token;
+
+  for (const token of [clientToken, adminToken]) {
+    const candidato = await request<CandidatoMiembro>(path, 'GET', undefined, token);
+    assert.equal(candidato.status, 200);
+    assert.equal(candidato.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(candidato.body.data, { id: 6, nombre: 'Mateo', apellido: 'Pérez' });
+  }
+
+  assert.equal((await request(path, 'GET', undefined, null)).status, 401);
+  assert.equal((await request(path, 'GET', undefined, miembroToken)).status, 403);
+  assert.equal(
+    (await request('/4/miembros/candidatos/6', 'GET', undefined, clientToken)).status,
+    404,
+  );
+  assert.equal((await request('/999/miembros/candidatos/6')).status, 404);
+
+  const candidatos = '/1/miembros/candidatos';
+  assert.equal((await request(`${candidatos}/abc`)).status, 400);
+  assert.equal((await request(`${candidatos}/5`)).status, 409);
+  const inexistente = await request<null>(`${candidatos}/999`);
+  assert.equal(inexistente.status, 400);
+  assert.equal(inexistente.body.data, null);
+  for (const usuarioId of [4, 15]) {
+    const noDisponible = await request<null>(`${candidatos}/${usuarioId}`);
+    assert.equal(noDisponible.status, 400);
+    assert.deepEqual(noDisponible.body, inexistente.body);
+  }
+  assert.deepEqual((await request<Grupo>('/1')).body.data, antes);
+});
+
+test('el alta vuelve a validar la cuenta y los permisos después de la consulta', async () => {
+  const alta = await request<Grupo>(
+    '',
+    'POST',
+    { nombre: 'Grupo para confirmar candidatos', administradorId: 2, miembros: [2, 3] },
+    clientToken,
+  );
+  assert.equal(alta.status, 201);
+  const path = `/${alta.body.data.id}`;
+  const miembros = `${path}/miembros`;
+  const candidato = `${miembros}/candidatos/6`;
+  const incorporar = { usuarioId: 6 };
+
+  try {
+    assert.equal((await request(candidato, 'GET', undefined, clientToken)).status, 200);
+    changeState(6, { estado: 'bloqueado' });
+    try {
+      assert.equal((await request(miembros, 'POST', incorporar, clientToken)).status, 400);
+      assert.deepEqual((await request<Grupo>(path)).body.data.miembros, [2, 3]);
+    } finally {
+      changeState(6, { estado: 'activo' });
+    }
+
+    assert.equal((await request(candidato, 'GET', undefined, clientToken)).status, 200);
+    assert.equal((await request(path, 'PATCH', { administradorId: 3 }, clientToken)).status, 200);
+    assert.equal((await request(miembros, 'POST', incorporar, clientToken)).status, 403);
+    assert.deepEqual((await request<Grupo>(path)).body.data.miembros, [2, 3]);
+
+    const agregado = await request<Grupo>(miembros, 'POST', incorporar);
+    assert.equal(agregado.status, 201);
+    assert.deepEqual(agregado.body.data.miembros, [2, 3, 6]);
+    assert.equal((await request(miembros, 'POST', incorporar)).status, 409);
+  } finally {
+    await request(path, 'DELETE');
+  }
 });

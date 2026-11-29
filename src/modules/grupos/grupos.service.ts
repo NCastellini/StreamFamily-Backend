@@ -5,7 +5,13 @@ import { listQuery } from '../../utils/listQuery';
 import { getAll as getAllSuscripciones } from '../suscripciones/suscripciones.service';
 import { getById as getUsuario } from '../usuarios/usuarios.service';
 import { gruposMock } from './grupos.mock';
-import type { CreateGrupoDto, Grupo, ResumenGrupo, UpdateGrupoDto } from './grupos.types';
+import type {
+  CandidatoMiembro,
+  CreateGrupoDto,
+  Grupo,
+  ResumenGrupo,
+  UpdateGrupoDto,
+} from './grupos.types';
 
 const SORT_FIELDS = ['id', 'nombre', 'administradorId', 'creadoEn'] as const;
 
@@ -26,12 +32,12 @@ function ensureUniqueName(nombre: string, excludedId?: number): void {
   }
 }
 
-function cuentaMiembro(usuarioId: number) {
+function cuentaMiembro(usuarioId: number, mensaje = 'Uno de los usuarios indicados no existe') {
   try {
     return getUsuario(usuarioId);
   } catch (error) {
     if (error instanceof HttpError && error.status === 404) {
-      throw HttpError.badRequest('Uno de los usuarios indicados no existe');
+      throw HttpError.badRequest(mensaje);
     }
     throw error;
   }
@@ -188,14 +194,20 @@ export function remove(id: number): Grupo {
   return removed;
 }
 
-export function addMember(id: number, usuarioId: number): Grupo {
-  const grupo = getById(id);
-
+function cuentaCandidata(grupo: Grupo, usuarioId: number) {
   if (grupo.miembros.includes(usuarioId)) {
     throw HttpError.conflict('El usuario ya pertenece al grupo');
   }
 
-  cuentaMiembro(usuarioId);
+  const mensaje = 'No hay una cuenta disponible para ese ID';
+  const usuario = cuentaMiembro(usuarioId, mensaje);
+  if (usuario.estado !== 'activo') throw HttpError.badRequest(mensaje);
+  return usuario;
+}
+
+export function addMember(id: number, usuarioId: number): Grupo {
+  const grupo = getById(id);
+  cuentaCandidata(grupo, usuarioId);
   grupo.miembros.push(usuarioId);
   return grupo;
 }
@@ -239,11 +251,12 @@ export function createFor(actor: AuthUser, dto: CreateGrupoDto): Grupo {
   return create(dto);
 }
 
-function exigirAdministrador(actor: AuthUser, id: number): void {
+function exigirAdministrador(actor: AuthUser, id: number): Grupo {
   const grupo = getByIdFor(actor, id);
   if (!esAdmin(actor) && grupo.administradorId !== actor.id) {
     throw HttpError.forbidden('Solo el administrador del grupo puede realizar esta acción');
   }
+  return grupo;
 }
 
 export function updateFor(actor: AuthUser, id: number, dto: UpdateGrupoDto): Grupo {
@@ -254,6 +267,16 @@ export function updateFor(actor: AuthUser, id: number, dto: UpdateGrupoDto): Gru
 export function removeFor(actor: AuthUser, id: number): Grupo {
   exigirAdministrador(actor, id);
   return remove(id);
+}
+
+export function getCandidatoMiembroFor(
+  actor: AuthUser,
+  id: number,
+  usuarioId: number,
+): CandidatoMiembro {
+  const grupo = exigirAdministrador(actor, id);
+  const { id: candidatoId, nombre, apellido } = cuentaCandidata(grupo, usuarioId);
+  return { id: candidatoId, nombre, apellido };
 }
 
 export function addMemberFor(actor: AuthUser, id: number, usuarioId: number): Grupo {
