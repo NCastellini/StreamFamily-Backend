@@ -83,8 +83,8 @@ test('Resumen de Grupos: monedas, frecuencias y errores', async (t) => {
   await t.test('un grupo sin suscripciones devuelve totales en cero', async () => {
     const created = await request<Grupo>('', 'POST', {
       nombre: 'Grupo sin suscripciones',
-      administradorId: 16,
-      miembros: [16],
+      administradorId: 3,
+      miembros: [3],
     });
     assert.equal(created.status, 201);
 

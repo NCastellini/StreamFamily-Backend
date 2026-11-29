@@ -3,6 +3,7 @@ import { esAdmin, exigirAcceso, exigirPropio } from '../../utils/acceso';
 import { HttpError } from '../../utils/HttpError';
 import { listQuery } from '../../utils/listQuery';
 import { getAll as getAllSuscripciones } from '../suscripciones/suscripciones.service';
+import { getById as getUsuario } from '../usuarios/usuarios.service';
 import { gruposMock } from './grupos.mock';
 import type { CreateGrupoDto, Grupo, ResumenGrupo, UpdateGrupoDto } from './grupos.types';
 
@@ -25,13 +26,36 @@ function ensureUniqueName(nombre: string, excludedId?: number): void {
   }
 }
 
-function ensureValidState(grupo: Grupo): void {
+function cuentaMiembro(usuarioId: number) {
+  try {
+    return getUsuario(usuarioId);
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 404) {
+      throw HttpError.badRequest('Uno de los usuarios indicados no existe');
+    }
+    throw error;
+  }
+}
+
+function ensureValidState(grupo: Grupo, anterior?: Grupo): void {
   if (new Set(grupo.miembros).size !== grupo.miembros.length) {
     throw HttpError.badRequest('El grupo no puede contener miembros repetidos');
   }
 
   if (!grupo.miembros.includes(grupo.administradorId)) {
     throw HttpError.badRequest('El administrador debe pertenecer a miembros');
+  }
+
+  if (grupo.administradorId !== anterior?.administradorId) {
+    if (anterior && !anterior.miembros.includes(grupo.administradorId)) {
+      throw HttpError.badRequest('Solo se puede transferir la administración a un miembro del grupo');
+    }
+    if (cuentaMiembro(grupo.administradorId).estado !== 'activo') {
+      throw HttpError.badRequest('El administrador debe tener una cuenta activa');
+    }
+  }
+  for (const id of grupo.miembros) {
+    if (id !== grupo.administradorId && !anterior?.miembros.includes(id)) cuentaMiembro(id);
   }
 }
 
@@ -142,7 +166,7 @@ export function update(id: number, dto: UpdateGrupoDto): Grupo {
   };
 
   ensureUniqueName(updated.nombre, id);
-  ensureValidState(updated);
+  ensureValidState(updated, current);
   gruposMock[index] = updated;
   return updated;
 }
@@ -169,6 +193,7 @@ export function addMember(id: number, usuarioId: number): Grupo {
     throw HttpError.conflict('El usuario ya pertenece al grupo');
   }
 
+  cuentaMiembro(usuarioId);
   grupo.miembros.push(usuarioId);
   return grupo;
 }
