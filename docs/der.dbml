@@ -61,6 +61,7 @@ Table usuarios {
   passwordHash varchar [not null, note: 'Hash bcrypt, también presente en los mocks. Nunca se devuelve en la API.']
   rol rol_usuario [not null]
   estado estado_usuario [not null]
+  monedaReferencia moneda [not null, default: 'ARS']
   creadoEn timestamp [not null]
 }
 

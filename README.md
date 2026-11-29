@@ -13,8 +13,16 @@ El [diagrama entidad-relación](docs/der.pdf) documenta el modelo de datos del p
 | Producción | https://streamfamily-backend.onrender.com/api/v1        |
 | Local      | http://localhost:3000/api/v1                            |
 | Health     | https://streamfamily-backend.onrender.com/api/v1/health |
+| Frontend   | https://streamfamily-frontend.onrender.com              |
 
 > El backend está en el plan gratuito de Render: si no recibe peticiones durante 15 minutos se suspende, y la primera petición siguiente puede tardar unos 50 segundos.
+
+## Recursos del proyecto
+
+- **Frontend:** [repositorio](https://github.com/NCastellini/StreamFamily-Frontend) · [app publicada](https://streamfamily-frontend.onrender.com)
+- **Tablero de tickets:** https://github.com/users/NCastellini/projects/2
+- **Diagrama entidad-relación:** [docs/der.pdf](docs/der.pdf) (fuente en [docs/der.dbml](docs/der.dbml))
+- **Colección Postman:** [docs/streamfamily.postman_collection.json](docs/streamfamily.postman_collection.json) (ver [Colección Postman](#colección-postman))
 
 ## Cómo levantarlo localmente
 
@@ -71,6 +79,7 @@ Render (Web Service) desde la rama `main`, con auto-deploy en cada commit.
 - **Start:** `npm run start`
 - **Health check:** `/api/v1/health`
 - **Variables:** `NODE_ENV=production`, `JWT_SECRET` y `CORS_ORIGIN`.
+- **CORS en producción:** `CORS_ORIGIN` acepta varias URLs separadas por coma; en Render incluye `http://localhost:5173` y el front publicado, `https://streamfamily-frontend.onrender.com`.
 
 Flujo de ramas: cada integrante trabaja en `feat/<apellido>-<modulo>` → PR a `dev` → PR de `dev` a `main` para publicar.
 
