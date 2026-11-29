@@ -33,10 +33,11 @@ El usuario 4 permite probar el rechazo de cuentas bloqueadas y el usuario 15
 
 Perfil propio, disponible para admin y cliente autenticados:
 
-| Método | Ruta relativa | Resultado                               |
-| ------ | ------------- | --------------------------------------- |
-| GET    | `/me`         | Datos públicos del usuario autenticado  |
-| PATCH  | `/me`         | Actualización parcial del perfil propio |
+| Método | Ruta relativa                  | Resultado                               |
+| ------ | ------------------------------ | --------------------------------------- |
+| GET    | `/me`                          | Datos públicos del usuario autenticado  |
+| PATCH  | `/me`                          | Actualización parcial del perfil propio |
+| POST   | `/me/cambio-password-simulado` | Simulación de cambio de contraseña      |
 
 `PATCH /me` acepta exclusivamente `nombre`, `apellido`, `email` y `monedaReferencia`, con al menos
 un campo. Usa el ID del token, normaliza y valida los datos igual que la
@@ -110,6 +111,12 @@ Sin JWT válido devuelven 401; las administrativas con rol cliente devuelven 403
 Las pruebas del módulo obtienen el token mediante el login real.
 
 ## Reset de contraseña: simulación de la etapa actual
+
+`POST /me/cambio-password-simulado` está disponible para el usuario autenticado,
+identifica su cuenta por el token y no acepta datos (se puede enviar sin cuerpo
+o con `{}`). Devuelve `data: null` y confirma explícitamente que la contraseña
+no fue modificada. No solicita, procesa ni cambia contraseñas, no envía correos
+y no invalida la sesión. Cualquier campo enviado se rechaza con 400.
 
 `POST /:id/reset-password` es una simulación permitida para esta etapa,
 no un restablecimiento funcional ni un flujo de recuperación completo.

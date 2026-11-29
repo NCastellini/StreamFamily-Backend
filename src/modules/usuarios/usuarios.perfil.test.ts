@@ -46,6 +46,37 @@ async function request(path: string, method: string, token?: string, body?: unkn
 }
 
 test('Perfil propio: autenticación, permisos y actualización', async (t) => {
+  await t.test(
+    'Cambio de contraseña simulado no modifica credenciales ni acepta datos',
+    async () => {
+      const ruta = '/me/cambio-password-simulado';
+      assert.equal((await request(ruta, 'POST')).status, 401);
+      assert.equal((await request(ruta, 'POST', 'invalido')).status, 401);
+      for (const token of [adminToken, clienteToken]) {
+        for (const body of [undefined, {}]) {
+          const result = await request(ruta, 'POST', token, body);
+          assert.equal(result.status, 200);
+          assert.equal(result.body.data, null);
+          assert.match(result.body.msg, /simulaci[oó]n/i);
+          assert.match(result.body.msg, /no fue modificada/i);
+        }
+        for (const body of [{ id: 1 }, { password: 'nueva' }, { nuevaPassword: 'nueva' }, []]) {
+          assert.equal((await request(ruta, 'POST', token, body)).status, 400);
+        }
+        assert.equal((await request('/me', 'GET', token)).status, 200);
+      }
+      assert.equal(
+        (await login({ identifier: 'lucia.fernandez', password: 'AdminDemo123!' })).user.id,
+        1,
+      );
+      assert.equal(
+        (await login({ identifier: 'martin.gomez', password: 'ClienteDemo123!' })).user.id,
+        2,
+      );
+      assert.equal((await request('/1/reset-password', 'POST', clienteToken)).status, 403);
+    },
+  );
+
   await t.test('Requiere un token válido y devuelve solo el usuario autenticado', async () => {
     for (const method of ['GET', 'PATCH']) {
       assert.equal((await request('/me', method)).status, 401);
