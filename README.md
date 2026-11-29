@@ -252,6 +252,8 @@ En los listados se ignora `?usuarioId=` para los clientes. `GET /medios-pago/:id
 | POST   | `/:id/miembros`         | 🔑     | Agregar un miembro                 |
 | DELETE | `/:id/miembros/:userId` | 🔑     | Quitar un miembro                  |
 
+La [consulta previa al alta de un miembro](src/modules/grupos/README.md#consulta-previa-al-alta-de-un-miembro) permite verificar el nombre por ID antes de incorporarlo al grupo.
+
 ### Pagos · `/pagos`
 
 | Método | Ruta     | Acceso | Descripción                               |
