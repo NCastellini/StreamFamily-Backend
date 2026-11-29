@@ -4,6 +4,8 @@ API REST de **StreamFamily**, gestor de suscripciones de plataformas de streamin
 
 Node.js + Express + TypeScript. En esta etapa los datos están mockeados: viven en memoria y se reinician cada vez que se reinicia el servidor.
 
+El [diagrama entidad-relación](docs/der.pdf) documenta el modelo de datos del proyecto. Este prototipo todavía no se conecta a una base de datos persistente.
+
 ## URLs
 
 | Entorno    | URL                                                     |
@@ -31,6 +33,10 @@ La API queda en `http://localhost:3000/api/v1`. Para comprobar que está viva:
 ```bash
 curl http://localhost:3000/api/v1/health
 ```
+
+## Colección Postman
+
+Importá [StreamFamily API](docs/streamfamily.postman_collection.json) en Postman. Con `baseUrl` apuntando a `http://localhost:3000/api/v1`, ejecutá **Auth (Negrete)** antes de **Grupos (Negrete)** y **Control de acceso (Negrete)** para cargar el token de cada rol. Corré la colección completa contra una instancia local, ya que contiene solicitudes de alta, edición y baja. Para comprobar la instancia publicada, cambiá `baseUrl` y ejecutá únicamente las consultas y los inicios de sesión que necesites.
 
 ## Variables de entorno
 
