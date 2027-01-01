@@ -12,9 +12,11 @@ import type {
 } from '../../modules/suscripciones/suscripciones.types';
 import { sequelize } from '../connection';
 import { enumerado, fecha, fechaCreacion, id, importe, referencia, texto } from './columnas';
+import type { AlertaModel } from './alerta.model';
 import type { CategoriaModel } from './categoria.model';
 import type { GrupoModel } from './grupo.model';
 import type { MedioPagoModel } from './medio-pago.model';
+import type { PagoModel } from './pago.model';
 import type { UsuarioModel } from './usuario.model';
 
 export class SuscripcionModel extends Model<
@@ -40,6 +42,8 @@ export class SuscripcionModel extends Model<
   declare grupo?: NonAttribute<GrupoModel | null>;
   declare categoria?: NonAttribute<CategoriaModel>;
   declare medioPago?: NonAttribute<MedioPagoModel>;
+  declare pagos?: NonAttribute<PagoModel[]>;
+  declare alertas?: NonAttribute<AlertaModel[]>;
 }
 
 SuscripcionModel.init(

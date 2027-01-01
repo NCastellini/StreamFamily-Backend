@@ -35,6 +35,7 @@ npm ci
 cp sample.env .env    # en Windows (PowerShell): copy sample.env .env
 docker compose up -d --wait
 npm run db:migrate
+npm run db:seed
 npm run dev
 ```
 
@@ -65,6 +66,24 @@ npm run db:migrate:undo -- --todas
 
 Para cambiar el esquema, agregá un archivo nuevo y sumalo a la lista de `migrations/index.ts`. No modifiques una migración que ya esté en `dev`.
 
+### Datos iniciales
+
+`npm run db:seed` carga los datos de prueba: usuarios (ya verificados), categorías, grupos, medios de pago, suscripciones, pagos y alertas. Solo funciona si la base está vacía: si ya hay datos, avisa y no modifica nada.
+
+Para volver a empezar, **borrando todos los datos** de la base de desarrollo:
+
+```bash
+npm run db:migrate:undo -- --todas
+npm run db:migrate
+npm run db:seed
+```
+
+### Tests
+
+`npm test` necesita PostgreSQL levantado (`docker compose up -d --wait`). Usa solo la base de `DATABASE_URL_TEST`, aplica las migraciones y carga los datos iniciales por su cuenta. El reinicio se niega a correr si `NODE_ENV` no es `test` o si el nombre de la base no termina en `_test`.
+
+Los archivos corren de a uno porque comparten la base. En un test nuevo que la use, llamá a `usarBaseDeTests()`, de `src/database/testing/baseDeTests.ts`, al principio del archivo.
+
 ## Colección Postman
 
 Importá [StreamFamily API](docs/streamfamily.postman_collection.json) en Postman. Con `baseUrl` apuntando a `http://localhost:3000/api/v1`, ejecutá **Auth (Negrete)** antes de **Grupos (Negrete)** y **Control de acceso (Negrete)** para cargar el token de cada rol. Corré la colección completa contra una instancia local, ya que contiene solicitudes de alta, edición y baja. Para comprobar la instancia publicada, cambiá `baseUrl` y ejecutá únicamente las consultas y los inicios de sesión que necesites.
@@ -86,18 +105,21 @@ En producción (`NODE_ENV=production`) son obligatorias `PORT`, `CORS_ORIGIN`, `
 
 ## Scripts
 
-| Comando                   | Qué hace                                        |
-| ------------------------- | ----------------------------------------------- |
-| `npm run dev`             | Desarrollo con recarga automática               |
-| `npm run build`           | Compila TypeScript a `dist/`                    |
-| `npm start`               | Ejecuta la versión compilada                    |
-| `npm run db:migrate`      | Aplica las migraciones pendientes               |
-| `npm run db:migrate:undo` | Revierte la última migración                    |
-| `npm run db:migrate:prod` | Aplica las migraciones con la versión compilada |
-| `npm run lint`            | Revisa el código con ESLint                     |
-| `npm run lint:fix`        | Corrige automáticamente lo que pueda            |
-| `npm run format`          | Formatea todo con Prettier                      |
-| `npm run format:check`    | Verifica el formato sin modificar archivos      |
+| Comando                   | Qué hace                                              |
+| ------------------------- | ----------------------------------------------------- |
+| `npm run dev`             | Desarrollo con recarga automática                     |
+| `npm run build`           | Compila TypeScript a `dist/`                          |
+| `npm start`               | Ejecuta la versión compilada                          |
+| `npm run db:migrate`      | Aplica las migraciones pendientes                     |
+| `npm run db:migrate:undo` | Revierte la última migración                          |
+| `npm run db:migrate:prod` | Aplica las migraciones con la versión compilada       |
+| `npm run db:seed`         | Carga los datos iniciales, solo si la base está vacía |
+| `npm run db:seed:prod`    | Carga los datos iniciales con la versión compilada    |
+| `npm test`                | Corre todos los tests, de a un archivo                |
+| `npm run lint`            | Revisa el código con ESLint                           |
+| `npm run lint:fix`        | Corrige automáticamente lo que pueda                  |
+| `npm run format`          | Formatea todo con Prettier                            |
+| `npm run format:check`    | Verifica el formato sin modificar archivos            |
 
 ## Deploy
 

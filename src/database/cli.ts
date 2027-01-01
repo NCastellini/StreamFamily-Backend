@@ -1,12 +1,14 @@
 import { ConnectionError } from 'sequelize';
 import { sequelize } from './connection';
 import { migrator } from './migrator';
+import { cargarDatosIniciales } from './seeders';
 
 /*
  * Comandos de la base de datos. Se usan con los scripts db:* de package.json.
  *   migrate          aplica las migraciones pendientes
  *   undo             revierte la última migración
  *   undo --todas     revierte todas
+ *   seed             carga los datos iniciales, solo si la base está vacía
  */
 
 function informar(accion: string, migraciones: readonly { name: string }[], vacio: string): void {
@@ -29,8 +31,18 @@ async function ejecutar([comando, ...opciones]: string[]): Promise<void> {
         'No hay migraciones para revertir.',
       );
       return;
+    case 'seed':
+      if ((await migrator.pending()).length > 0) {
+        throw new Error('Hay migraciones pendientes: ejecutar antes db:migrate.');
+      }
+      console.log(
+        (await cargarDatosIniciales())
+          ? '[db] Datos iniciales cargados.'
+          : '[db] La base ya tiene datos: no se modificó nada.',
+      );
+      return;
     default:
-      throw new Error('Comando inválido. Usar: migrate | undo [--todas]');
+      throw new Error('Comando inválido. Usar: migrate | undo [--todas] | seed');
   }
 }
 

@@ -7,6 +7,7 @@ import {
 } from 'sequelize';
 import { sequelize } from '../connection';
 import { fechaCreacion, id, referencia, texto } from './columnas';
+import type { SuscripcionModel } from './suscripcion.model';
 import type { UsuarioModel } from './usuario.model';
 
 export class GrupoModel extends Model<
@@ -21,6 +22,7 @@ export class GrupoModel extends Model<
   /* Solo presentes si se piden con include */
   declare administrador?: NonAttribute<UsuarioModel>;
   declare miembros?: NonAttribute<UsuarioModel[]>;
+  declare suscripciones?: NonAttribute<SuscripcionModel[]>;
 }
 
 GrupoModel.init(
