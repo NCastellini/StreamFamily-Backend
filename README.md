@@ -34,6 +34,7 @@ cd StreamFamily-Backend
 npm ci
 cp sample.env .env    # en Windows (PowerShell): copy sample.env .env
 docker compose up -d --wait
+npm run db:migrate
 npm run dev
 ```
 
@@ -53,6 +54,16 @@ curl http://localhost:3000/api/v1/health
 | `docker compose down -v` | Elimina el contenedor y **todos los datos** |
 
 Si usás un PostgreSQL propio, creá las dos bases y ajustá `DATABASE_URL` y `DATABASE_URL_TEST` en `.env`. El nombre de la base de tests debe terminar en `_test`.
+
+### Migraciones
+
+El esquema se crea solo con migraciones, escritas en TypeScript en `src/database/migrations/` y ejecutadas con Umzug. `npm run db:migrate` aplica las pendientes y `npm run db:migrate:undo` revierte la última. Para revertir todas, **con pérdida de los datos**:
+
+```bash
+npm run db:migrate:undo -- --todas
+```
+
+Para cambiar el esquema, agregá un archivo nuevo y sumalo a la lista de `migrations/index.ts`. No modifiques una migración que ya esté en `dev`.
 
 ## Colección Postman
 
@@ -75,15 +86,18 @@ En producción (`NODE_ENV=production`) son obligatorias `PORT`, `CORS_ORIGIN`, `
 
 ## Scripts
 
-| Comando                | Qué hace                                   |
-| ---------------------- | ------------------------------------------ |
-| `npm run dev`          | Desarrollo con recarga automática          |
-| `npm run build`        | Compila TypeScript a `dist/`               |
-| `npm start`            | Ejecuta la versión compilada               |
-| `npm run lint`         | Revisa el código con ESLint                |
-| `npm run lint:fix`     | Corrige automáticamente lo que pueda       |
-| `npm run format`       | Formatea todo con Prettier                 |
-| `npm run format:check` | Verifica el formato sin modificar archivos |
+| Comando                   | Qué hace                                        |
+| ------------------------- | ----------------------------------------------- |
+| `npm run dev`             | Desarrollo con recarga automática               |
+| `npm run build`           | Compila TypeScript a `dist/`                    |
+| `npm start`               | Ejecuta la versión compilada                    |
+| `npm run db:migrate`      | Aplica las migraciones pendientes               |
+| `npm run db:migrate:undo` | Revierte la última migración                    |
+| `npm run db:migrate:prod` | Aplica las migraciones con la versión compilada |
+| `npm run lint`            | Revisa el código con ESLint                     |
+| `npm run lint:fix`        | Corrige automáticamente lo que pueda            |
+| `npm run format`          | Formatea todo con Prettier                      |
+| `npm run format:check`    | Verifica el formato sin modificar archivos      |
 
 ## Deploy
 
