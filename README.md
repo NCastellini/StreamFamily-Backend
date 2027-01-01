@@ -156,6 +156,7 @@ Los listados aceptan `page`, `limit` (máx. 100), `sortBy`, `order` (`asc` | `de
 | 404    | El recurso o la ruta no existe                         |
 | 409    | Conflicto (duplicado, estado repetido, recurso en uso) |
 | 422    | Una referencia a otro recurso no es válida             |
+| 503    | La base de datos no está disponible                    |
 
 ## Autenticación
 
