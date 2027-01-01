@@ -11,12 +11,17 @@ export interface Env {
   PORT: number;
   CORS_ORIGIN: string[];
   JWT_SECRET: string;
+  /** Base del entorno actual: con NODE_ENV=test es siempre la de tests. */
+  DATABASE_URL: string;
 }
 
 const DEV_DEFAULTS = {
   PORT: '3000',
   CORS_ORIGIN: 'http://localhost:5173',
   JWT_SECRET: 'streamfamily-dev-secret-NO-usar-en-produccion',
+  // Bases locales de compose.yaml
+  DATABASE_URL: 'postgres://streamfamily:streamfamily@localhost:5433/streamfamily',
+  DATABASE_URL_TEST: 'postgres://streamfamily:streamfamily@localhost:5433/streamfamily_test',
 } as const;
 
 type RequiredVar = keyof typeof DEV_DEFAULTS;
@@ -27,6 +32,12 @@ function readNodeEnv(): NodeEnv {
   throw new Error(
     `NODE_ENV inválido: "${raw}". Valores permitidos: development, production, test.`,
   );
+}
+
+function esUrlPostgres(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const { protocol, pathname } = new URL(value);
+  return ['postgres:', 'postgresql:'].includes(protocol) && pathname.length > 1;
 }
 
 function loadEnv(): Env {
@@ -47,6 +58,8 @@ function loadEnv(): Env {
   const portRaw = read('PORT');
   const corsRaw = read('CORS_ORIGIN');
   const JWT_SECRET = read('JWT_SECRET');
+  const databaseVar = NODE_ENV === 'test' ? 'DATABASE_URL_TEST' : 'DATABASE_URL';
+  const DATABASE_URL = read(databaseVar);
 
   const PORT = Number(portRaw);
   if (portRaw && (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535)) {
@@ -69,6 +82,11 @@ function loadEnv(): Env {
     }
   }
 
+  // No se muestra el valor recibido: la URL incluye la contraseña.
+  if (DATABASE_URL && !esUrlPostgres(DATABASE_URL)) {
+    errors.push(`${databaseVar} debe tener la forma postgres://usuario:clave@host:puerto/base.`);
+  }
+
   if (errors.length > 0) {
     throw new Error(`Configuración inválida (NODE_ENV=${NODE_ENV}):\n  - ${errors.join('\n  - ')}`);
   }
@@ -80,6 +98,7 @@ function loadEnv(): Env {
     PORT,
     CORS_ORIGIN,
     JWT_SECRET,
+    DATABASE_URL,
   });
 }
 
