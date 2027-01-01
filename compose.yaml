@@ -1,0 +1,26 @@
+# PostgreSQL para desarrollo y tests. Las credenciales son solo para uso local.
+name: streamfamily
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: streamfamily
+      POSTGRES_PASSWORD: streamfamily
+      POSTGRES_DB: streamfamily
+    ports:
+      # 5433 en la máquina local, para no chocar con otro PostgreSQL en el 5432
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - datos:/var/lib/postgresql
+      # Solo se ejecuta la primera vez, cuando el volumen está vacío
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro,z
+    healthcheck:
+      # Por TCP: durante la inicialización, PostgreSQL solo atiende por socket
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U streamfamily -d streamfamily_test']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  datos:

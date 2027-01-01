@@ -26,13 +26,14 @@ El [diagrama entidad-relación](docs/der.pdf) documenta el modelo de datos del p
 
 ## Cómo levantarlo localmente
 
-**Requisitos:** Node.js 22.
+**Requisitos:** Node.js 22 y Docker con Compose (o un PostgreSQL 18 propio).
 
 ```bash
 git clone https://github.com/NCastellini/StreamFamily-Backend.git
 cd StreamFamily-Backend
 npm ci
 cp sample.env .env    # en Windows (PowerShell): copy sample.env .env
+docker compose up -d --wait
 npm run dev
 ```
 
@@ -42,6 +43,17 @@ La API queda en `http://localhost:3000/api/v1`. Para comprobar que está viva:
 curl http://localhost:3000/api/v1/health
 ```
 
+### Base de datos local
+
+`docker compose up -d --wait` levanta PostgreSQL 18 en el puerto **5433** y crea dos bases: `streamfamily` (desarrollo) y `streamfamily_test` (tests). Los valores de `sample.env` ya apuntan a ellas. Por ahora la API sigue usando los datos en memoria: los módulos se migran a la base en los próximos pasos.
+
+| Comando                  | Qué hace                                    |
+| ------------------------ | ------------------------------------------- |
+| `docker compose stop`    | Detiene PostgreSQL y conserva los datos     |
+| `docker compose down -v` | Elimina el contenedor y **todos los datos** |
+
+Si usás un PostgreSQL propio, creá las dos bases y ajustá `DATABASE_URL` y `DATABASE_URL_TEST` en `.env`. El nombre de la base de tests debe terminar en `_test`.
+
 ## Colección Postman
 
 Importá [StreamFamily API](docs/streamfamily.postman_collection.json) en Postman. Con `baseUrl` apuntando a `http://localhost:3000/api/v1`, ejecutá **Auth (Negrete)** antes de **Grupos (Negrete)** y **Control de acceso (Negrete)** para cargar el token de cada rol. Corré la colección completa contra una instancia local, ya que contiene solicitudes de alta, edición y baja. Para comprobar la instancia publicada, cambiá `baseUrl` y ejecutá únicamente las consultas y los inicios de sesión que necesites.
@@ -50,14 +62,16 @@ Importá [StreamFamily API](docs/streamfamily.postman_collection.json) en Postma
 
 Se definen en `.env` (no se sube al repo). La plantilla está en `sample.env`.
 
-| Variable      | Descripción                             |
-| ------------- | --------------------------------------- |
-| `PORT`        | Puerto del servidor (por defecto 3000)  |
-| `NODE_ENV`    | `development`, `production` o `test`    |
-| `CORS_ORIGIN` | Orígenes permitidos, separados por coma |
-| `JWT_SECRET`  | Secreto para firmar los tokens          |
+| Variable            | Descripción                                        |
+| ------------------- | -------------------------------------------------- |
+| `PORT`              | Puerto del servidor (por defecto 3000)             |
+| `NODE_ENV`          | `development`, `production` o `test`               |
+| `CORS_ORIGIN`       | Orígenes permitidos, separados por coma            |
+| `JWT_SECRET`        | Secreto para firmar los tokens                     |
+| `DATABASE_URL`      | Conexión a PostgreSQL                              |
+| `DATABASE_URL_TEST` | Base de los tests; se usa solo con `NODE_ENV=test` |
 
-En producción (`NODE_ENV=production`) las tres últimas son obligatorias: `CORS_ORIGIN` no puede ser `*` y `JWT_SECRET` debe tener al menos 32 caracteres.
+En producción (`NODE_ENV=production`) son obligatorias `PORT`, `CORS_ORIGIN`, `JWT_SECRET` y `DATABASE_URL`: `CORS_ORIGIN` no puede ser `*` y `JWT_SECRET` debe tener al menos 32 caracteres.
 
 ## Scripts
 
@@ -78,7 +92,7 @@ Render (Web Service) desde la rama `main`, con auto-deploy en cada commit.
 - **Build:** `npm ci --include=dev && npm run build`
 - **Start:** `npm run start`
 - **Health check:** `/api/v1/health`
-- **Variables:** `NODE_ENV=production`, `JWT_SECRET` y `CORS_ORIGIN`.
+- **Variables:** `NODE_ENV=production`, `JWT_SECRET`, `CORS_ORIGIN` y `DATABASE_URL`.
 - **CORS en producción:** `CORS_ORIGIN` acepta varias URLs separadas por coma; en Render incluye `http://localhost:5173` y el front publicado, `https://streamfamily-frontend.onrender.com`.
 
 Flujo de ramas: cada integrante trabaja en `feat/<apellido>-<modulo>` → PR a `dev` → PR de `dev` a `main` para publicar.
